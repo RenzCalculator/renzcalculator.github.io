@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script id="prix">
+/* ------------------------------------------------------------------
+   LE SEUL BLOC À MODIFIER quand un prix, un lien ou un taux change.
+   - Les prix s'écrivent avec un point : 79.67 (pas 79,67).
+   - lootbar: null  -> le pack s'affiche sans prix Lootbar.
+   - actif: false   -> le pack est caché du site.
+   ------------------------------------------------------------------ */
+window.NTE_CONFIG = {
+  boutique: {
+    nom: "Renzlo Shop",
+    // Ta boutique, directement sur la page NTE.
+    // Page d'accueil de la boutique : https://www.lootbar.com/fr/shop/RENZLOTV
+    lien: "https://www.lootbar.com/fr/shop/RENZLOTV/top-up/neverness-to-everness",
+    // Coupon offert par Lootbar aux nouveaux inscrits (0.10 = 10 %). Mettre 0 pour cacher la case.
+    couponNouveau: 0.10
+  },
+
+  dates: { officiel: "30/12/2026", lootbar: "30/12/2026" },
+
+  // Règles des bannières limitées
+  taux: {
+    base: 0.0099,      // chance de rang S par lancer
+    modifie: 0.1959,   // chance après 70 lancers sans rang S
+    seuil: 70,
+    garantie: 90,
+    prixLancer: 160    // annuliths pour un lancer
+  },
+
+  // Packs de cristaux : le premier achat de chaque pack double la quantité,
+  // les achats suivants donnent "bonus". 1 cristal = 1 annulith.
+  cristaux: [
+    { id: "c60",   base: 60,   bonus: 0,    officiel: 0.99,  lootbar: 0.80 },
+    { id: "c300",  base: 300,  bonus: 30,   officiel: 5.99,  lootbar: 3.99 },
+    { id: "c980",  base: 980,  bonus: 110,  officiel: 16.99, lootbar: 11.95 },
+    { id: "c1980", base: 1980, bonus: 260,  officiel: 34.99, lootbar: 23.90 },
+    { id: "c3280", base: 3280, bonus: 600,  officiel: 59.99, lootbar: 39.84 },
+    { id: "c6480", base: 6480, bonus: 1600, officiel: 99.99, lootbar: 79.67 }
+  ],
+
+  // Autres packs. annuliths = cristaux + annuliths du pack ; des = dés solides.
+  // "groupe" : un seul pack du même groupe à la fois.
+  autres: [
+    { id: "permis", nom: "Permis d’extraction de cristal", annuliths: 3000, des: 0,
+      detail: "300 tout de suite, puis 90 par jour pendant 30 jours",
+      officiel: 5.99, lootbar: 3.99, option: "permis" },
+    { id: "double", nom: "Pack de dés double bande", annuliths: 0, des: 1,
+      detail: "1 dé solide et 1 dé confectionné, une fois par compte",
+      officiel: 0.99, lootbar: 0.80, option: "uniques" },
+    { id: "arc", nom: "Pack Arc Édition limitée", annuliths: 180, des: 0,
+      detail: "180 cristaux et un Arc, une fois par compte",
+      officiel: 2.99, lootbar: 2.39, option: "uniques" },
+    { id: "elite", nom: "Fournitures de chasseur d’élite", annuliths: 680, des: 4, groupe: "chasseur",
+      detail: "Une fois par cycle, à débloquer en montant la Prime de Cercle",
+      officiel: 9.99, lootbar: 7.97, option: "elite" },
+    { id: "honneur", nom: "Fournitures de chasseur d’honneur", annuliths: 680, des: 4, groupe: "chasseur",
+      detail: "Mêmes lancers que l’élite, avec des cosmétiques en plus",
+      officiel: 20.99, lootbar: 15.94 },
+
+    // Contenu à confirmer en jeu avant de passer à actif: true
+    { id: "resolve", nom: "Pack de dés Resolve", annuliths: 0, des: 10, actif: false,
+      detail: "À confirmer", officiel: 16.99, lootbar: 11.95 },
+    { id: "dial", nom: "Pack de dés Dial", annuliths: 0, des: 10, actif: false,
+      detail: "À confirmer", officiel: 16.99, lootbar: 11.95 }
+  ]
+};
+</script>
+<title>Renz’Calculator NTE</title>
+<meta name="description" content="Calcule tes chances d’obtenir n’importe quel personnage limité de Neverness to Everness avec tes annuliths et tes dés solides, et compare le prix des packs.">
+<meta name="theme-color" content="#1a1a1a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700&family=Teko:wght@500;600;700&display=swap">
+<style>
+:root{
+  color-scheme:dark;
+  --sol:#1a1a1a; --panneau:#262626; --creux:#171717; --trait:#434343;
+  --texte:#f4f2ee; --doux:#bdb9b2;
+  --bleu:#7b86ff; --rose:#fd61a8; --peche:#fdddb9; --noir:#161616;
+  --rose-eteint:#5c2a43; --case:#3a3a3a; --case-faite:#8a8782;
+}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:20px}
+body{margin:0;background:var(--sol);color:var(--texte);font:16px/1.55 "Noto Sans",system-ui,sans-serif;overflow-x:clip;padding-bottom:88px}
+h1,h2,h3,.gros,.prix,.btn,nav a,.pas output{font-family:Teko,"Arial Narrow",Impact,sans-serif;font-weight:600;line-height:1}
+h1{font-size:clamp(46px,8vw,88px);line-height:.88;margin:0;white-space:nowrap}
+h2{font-size:34px;margin:0 0 18px}
+h3{font-size:25px;margin:28px 0 10px}
+p{margin:0}
+.doux{color:var(--doux)} .petit{font-size:14px}
+.bande{padding-inline:max(5vw,16px)}
+.large{max-width:1160px;margin-inline:auto}
+:focus-visible{outline:3px solid var(--peche);outline-offset:2px}
+
+/* En-tête */
+header{position:relative;overflow:hidden;background:
+  repeating-linear-gradient(135deg,#0000 0 9px,#ffffff06 9px 10px),#1f1f1f}
+header .large{position:relative;min-height:330px;display:flex;align-items:center;padding-block:44px}
+header .texte{position:relative;z-index:1;max-width:560px}
+header p{margin-top:14px;font-size:17px;max-width:46ch}
+header .jeu{margin:0 0 10px;font-size:16px;color:var(--peche);font-weight:600}
+header svg{position:absolute;overflow:visible;right:-30px;top:50%;height:440px;transform:translateY(-50%)}
+
+/* Panneaux */
+main{display:grid;gap:22px;padding-block:22px}
+.duo{display:grid;gap:22px;grid-template-columns:minmax(0,5fr) minmax(0,7fr);align-items:start}
+section{background:var(--panneau);border-radius:10px;padding:clamp(18px,3vw,30px)}
+label{font-weight:600;display:block}
+.champ{margin-bottom:16px}
+.avec-logo{display:flex;align-items:center;gap:10px}
+.ico{width:38px;height:38px;flex:none}
+.champ small{display:block;color:var(--doux);font-size:14px;font-weight:400}
+input[type=number]{width:100%;height:50px;margin-top:6px;padding:0 14px;background:var(--creux);color:var(--texte);border:1px solid var(--trait);border-radius:8px;font:600 18px "Noto Sans",system-ui,sans-serif;appearance:textfield;-moz-appearance:textfield}
+input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{appearance:none;margin:0}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--rose);margin:0;flex:none}
+.coche{display:flex;gap:10px;align-items:center;min-height:44px;font-weight:400;cursor:pointer}
+fieldset{border:0;padding:0;margin:0}
+legend{font-weight:600;padding:0;margin-bottom:8px}
+.copies{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.copies label{position:relative;height:46px;display:grid;place-items:center;background:var(--creux);border:1px solid var(--trait);border-radius:8px;cursor:pointer;font:600 24px/1 Teko,"Arial Narrow",sans-serif;padding-top:3px}
+.copies input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.copies label:has(:checked){background:var(--peche);color:var(--noir);border-color:var(--peche)}
+.copies label:has(:focus-visible){outline:3px solid var(--rose);outline-offset:2px}
+.lien{background:none;border:0;color:var(--peche);font:inherit;text-decoration:underline;padding:10px 0;cursor:pointer}
+
+/* Résultats */
+.tete{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:end;justify-content:space-between}
+.gros{font-size:clamp(72px,12vw,116px);line-height:.8;padding-top:10px}
+.tete p{max-width:30ch}
+.lancers{font-size:18px}
+.lancers b{font:600 34px/1 Teko,"Arial Narrow",sans-serif}
+.plateau{display:grid;grid-template-columns:repeat(15,1fr);gap:4px;margin:10px 0 12px}
+.plateau i{aspect-ratio:1/.86;border-radius:4px;background:var(--case);display:grid;place-items:center;font:600 16px/1 Teko,"Arial Narrow",sans-serif;padding-top:2px;color:var(--texte)}
+.plateau i.haut{background:var(--rose-eteint)}
+.plateau i.fait{background:var(--case-faite);color:var(--noir)}
+.plateau i.moi{background:var(--bleu);color:var(--noir)}
+.plateau i.moi.haut{background:var(--rose);color:var(--noir)}
+.plateau i.fin{background:none;border:2px solid var(--peche);color:var(--peche)}
+.plateau i.fin.moi{background:var(--peche);color:var(--noir)}
+.cles{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--doux)}
+.cles span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:7px;vertical-align:-1px;background:var(--c)}
+.barres{display:grid;gap:7px}
+.barres div{display:grid;grid-template-columns:104px minmax(0,1fr) 66px;gap:12px;align-items:center;font-size:15px}
+.barres u{display:block;height:12px;background:var(--creux);border-radius:4px;text-decoration:none;overflow:hidden}
+.barres u::before{content:"";display:block;height:100%;width:var(--l);background:var(--bleu);border-radius:0 4px 4px 0}
+.barres b{text-align:right;font-variant-numeric:tabular-nums}
+.barres .vise{font-weight:700}
+.graphe{position:relative}
+.graphe svg{display:block;width:100%;height:240px;touch-action:pan-y}
+.graphe text{fill:var(--doux);font:13px "Noto Sans",system-ui,sans-serif}
+.bulle{position:absolute;pointer-events:none;background:var(--texte);color:var(--noir);border-radius:6px;padding:6px 10px;font-size:14px;line-height:1.35;white-space:nowrap;transform:translate(-50%,-100%)}
+details{margin-top:12px} summary{cursor:pointer;color:var(--peche);padding:10px 0}
+
+/* Boutique */
+.rayon{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.pack{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center;background:var(--creux);border:1px solid #0000;border-radius:8px;padding:14px 16px}
+.pack.pris{border-color:var(--peche)}
+.pack .nom{font-weight:700}
+.pack .prix{font-size:27px;text-align:right}
+.pack .doux{font-size:14px}
+.pack .coche{font-size:15px;min-height:44px}
+.pas{display:flex;align-items:center;justify-self:end}
+.pas button{width:44px;height:44px;border:0;border-radius:8px;background:#383838;color:var(--texte);font:600 26px/1 Teko,"Arial Narrow",sans-serif;cursor:pointer}
+.pas button:hover{background:#4a4a4a}
+.pas button:disabled{opacity:.35;cursor:default}
+.pas output{width:40px;text-align:center;font-size:26px;padding-top:3px}
+.panier{margin-top:18px;background:var(--peche);color:var(--noir);border-radius:10px;padding:20px 22px;display:grid;gap:14px 26px;grid-template-columns:repeat(4,minmax(0,1fr));align-items:end}
+.panier .prix{font-size:40px;padding-top:6px}
+.panier span{font-size:14px;display:block}
+.panier .lien{color:var(--noir);justify-self:start;grid-column:1/-1;padding:0;min-height:32px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{font-weight:600;text-align:right;padding:8px 10px;font-size:14px;color:var(--doux)}
+td{text-align:right;padding:11px 10px;border-top:1px solid var(--trait)}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+th:last-child,td:last-child{padding-right:0}
+td s{color:var(--doux);text-decoration-thickness:1px}
+td.fort{font-weight:700}
+.gain{display:inline-block;background:var(--rose);color:var(--noir);font-weight:700;border-radius:5px;padding:1px 8px;white-space:nowrap}
+.offre{margin-top:22px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 28px;align-items:center;background:
+  radial-gradient(circle at 2px 2px,#0002 1.4px,#0000 1.6px) 0 0/9px 9px,var(--rose);color:var(--noir);border-radius:10px;padding:24px 26px}
+.offre h3{margin:0 0 8px;font-size:34px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:14px;min-height:64px;padding:0 28px 0 12px;background:var(--noir);color:var(--texte);font-size:26px;text-decoration:none;border-radius:8px;text-align:center}
+.btn:hover{background:#000}
+.btn img{width:44px;height:44px;border-radius:50%;flex:none}
+.btn span{padding-top:4px;white-space:nowrap}
+.offre small{grid-column:1/-1;font-size:14px}
+
+/* Prix mini */
+.buts{display:grid;gap:12px;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:16px}
+.but{background:var(--creux);border-radius:8px;padding:18px;display:flex;flex-direction:column;gap:10px}
+.but h3{margin:0;font-size:30px}
+.but ul{margin:0;padding:0;list-style:none;font-size:15px}
+.voie{border-top:1px solid var(--trait);padding-top:12px}
+.voie .prix{padding-top:4px}
+.voie.loot .prix{color:var(--rose)}
+.but li{padding:3px 0}
+.but .prix{font-size:38px}
+.options{display:flex;flex-wrap:wrap;gap:0 28px}
+
+footer{padding-block:18px 30px;color:var(--doux);font-size:14px}
+footer h2{color:var(--texte);font-size:26px;margin-bottom:10px}
+footer p{max-width:78ch;margin-bottom:10px}
+nav{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:5;display:flex;gap:4px;padding:6px;background:#0f0f0f;border:1px solid var(--trait);border-radius:12px}
+nav a{color:var(--texte);text-decoration:none;font-size:21px;font-weight:500;padding:13px 16px 9px;border-radius:8px}
+nav a:hover{background:#333}
+
+@media(min-width:941px) and (min-height:800px){#ressources{position:sticky;top:20px}}
+@media(min-width:941px) and (max-width:1180px){header svg{right:-170px}}
+@media(max-width:940px){
+  .duo{grid-template-columns:minmax(0,1fr)}
+  .buts{grid-template-columns:repeat(2,minmax(0,1fr))}
+  header .large{padding-bottom:210px}
+  header svg{height:330px;right:0;top:auto;bottom:-70px;transform:none}
+}
+@media(max-width:640px){
+  .rayon,.offre{grid-template-columns:minmax(0,1fr)}
+  .panier{grid-template-columns:repeat(2,minmax(0,1fr))}
+  header .large{min-height:0;padding-block:32px 170px}
+  header svg{height:260px;right:-10px;bottom:-50px}
+  .plateau{gap:3px} .plateau i{font-size:14px}
+  th,td{padding-inline:5px} table{font-size:14px}
+  .btn{width:100%;padding-inline:12px} .offre{padding:22px 18px}
+  nav{left:10px;right:10px;transform:none} nav a{flex:1;text-align:center;padding-inline:2px;font-size:19px}
+}
+@media(max-width:420px){.buts{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<!-- Icônes dessinées pour ce site -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="ann-a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8f6bff"/><stop offset=".55" stop-color="#3d49e0"/><stop offset="1" stop-color="#7fd4ff"/></linearGradient>
+    <radialGradient id="ann-b" cx=".5" cy=".65" r=".6"><stop offset="0" stop-color="#d8fbff"/><stop offset=".45" stop-color="#4fc3f2"/><stop offset="1" stop-color="#1c2388"/></radialGradient>
+    <linearGradient id="cri-a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7fd9ff"/><stop offset=".5" stop-color="#e9d6ff"/><stop offset="1" stop-color="#ffffff"/></linearGradient>
+    <linearGradient id="cri-b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c4b0ff"/><stop offset="1" stop-color="#4a8df0"/></linearGradient>
+  </defs>
+  <symbol id="i-annulith" viewBox="0 0 64 64">
+    <g transform="rotate(-24 32 32)">
+      <ellipse cx="32" cy="32" rx="29" ry="25" fill="url(#ann-a)"/>
+      <path d="M7 25A27 23 0 0 1 46 11" fill="none" stroke="#d9ccff" stroke-width="3" stroke-linecap="round"/>
+      <ellipse cx="32" cy="33" rx="17" ry="14" fill="url(#ann-b)"/>
+      <path d="M17 38A17 14 0 0 0 47 38" fill="none" stroke="#e8fdff" stroke-width="2.5" stroke-linecap="round"/>
+    </g>
+    <path d="M49 7l2.4 6.6L58 16l-6.6 2.4L49 25l-2.4-6.6L40 16l6.6-2.4z" fill="#fff"/>
+  </symbol>
+  <symbol id="i-cristal" viewBox="0 0 64 64">
+    <path d="M2 37l8-6 24 19-4 11H15z" fill="#2f5fd6"/><path d="M2 37l8-6 24 19-14 1z" fill="#7fabf8"/>
+    <path d="M62 35l-8-6-24 21 4 11h16z" fill="#2448b0"/><path d="M62 35l-8-6-24 21 15 1z" fill="#5f8cf0"/>
+    <path d="M33 3l19 13-4 22-17 11-17-12-1-22z" fill="url(#cri-b)"/>
+    <path d="M33 3l19 13-20 9-19-10z" fill="url(#cri-a)"/>
+    <path d="M13 15l19 10-1 24-17-12z" fill="#9accff"/><path d="M13 15l19 10-17 9z" fill="#e6f6ff"/>
+    <path d="M13 61l10-19 11 19z" fill="#6d9cf5"/><path d="M23 42l11 19H24z" fill="#b9dcff"/>
+    <path d="M31 61l11-15 9 15z" fill="#3f6fe0"/><path d="M42 46l9 15H41z" fill="#86b4fb"/>
+  </symbol>
+  <symbol id="i-de" viewBox="0 0 64 64">
+    <path d="M32 3l26 14v30L32 61 6 47V17z" fill="#ffe3e6" stroke="#ffe3e6" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M32 6l21 11.5L32 29 11 17.5z" fill="#ef3a5d"/><path d="M8.500 21.500L30 33.200v24L8.500 45.500z" fill="#c4153d"/><path d="M55.500 21.500L34 33.200v24l21.500-11.700z" fill="#8e0d2c"/>
+    <g fill="#fff"><ellipse cx="32" cy="17.500" rx="5" ry="2.900"/><ellipse cx="14" cy="31" rx="2.300" ry="3.100"/><ellipse cx="24.500" cy="48" rx="2.300" ry="3.100"/><ellipse cx="50" cy="30.500" rx="2.300" ry="3.100"/><ellipse cx="44.800" cy="39.300" rx="2.300" ry="3.100"/><ellipse cx="39.500" cy="48" rx="2.300" ry="3.100"/></g>
+  </symbol>
+</svg>
+
+<header class="bande">
+  <div class="large">
+    <svg viewBox="-300 -190 640 520" aria-hidden="true">
+      <defs>
+        <path id="dalle" d="M4 4H96V96H4Z"/>
+        <g id="chemin">
+          <use href="#dalle" x="-200"/><use href="#dalle" x="-100"/><use href="#dalle"/><use href="#dalle" x="100"/>
+          <use href="#dalle" x="100" y="100"/><use href="#dalle" x="100" y="200"/><use href="#dalle" y="200"/><use href="#dalle" x="-100" y="200"/><use href="#dalle" x="-200" y="200"/>
+        </g>
+      </defs>
+      <g fill="#0b0b0b" transform="matrix(.866 .5 -.866 .5 40 58)"><use href="#chemin"/></g>
+      <g transform="matrix(.866 .5 -.866 .5 40 40)">
+        <use href="#dalle" x="-200" fill="#3a3a3a"/><use href="#dalle" x="-100" fill="#7b86ff"/><use href="#dalle" fill="#3a3a3a"/><use href="#dalle" x="100" fill="#fdddb9"/>
+        <use href="#dalle" x="100" y="100" fill="#3a3a3a"/><use href="#dalle" x="100" y="200" fill="#fd61a8"/><use href="#dalle" y="200" fill="#3a3a3a"/><use href="#dalle" x="-100" y="200" fill="#7b86ff"/><use href="#dalle" x="-200" y="200" fill="#3a3a3a"/>
+        <rect x="108" y="108" width="84" height="84" fill="#000" opacity=".45"/>
+      </g>
+      <g transform="translate(66 -52)">
+        <g transform="matrix(1.1258 .65 -1.1258 .65 0 0)"><rect width="100" height="100" fill="#fff6ea"/><circle cx="50" cy="50" r="15" fill="#fd61a8"/></g>
+        <g transform="matrix(1.1258 .65 0 1.3 -112.58 65)"><rect width="100" height="100" fill="#fdddb9"/><g fill="#1a1a1a"><circle cx="27" cy="27" r="9"/><circle cx="73" cy="27" r="9"/><circle cx="50" cy="50" r="9"/><circle cx="27" cy="73" r="9"/><circle cx="73" cy="73" r="9"/></g></g>
+        <g transform="matrix(1.1258 -.65 0 1.3 0 130)"><rect width="100" height="100" fill="#d9a873"/><g fill="#1a1a1a"><circle cx="28" cy="28" r="9"/><circle cx="50" cy="50" r="9"/><circle cx="72" cy="72" r="9"/></g></g>
+      </g>
+    </svg>
+    <div class="texte">
+      <p class="jeu">Neverness to Everness</p>
+      <h1>Renz’Calculator</h1>
+      <p>Ce site est un calculateur d’invocation qui calcule tes probabilités exactes en fonction des taux du jeu, de tes ressources et des prix des packs disponibles en jeu, ce qui te permet de tout calculer sur un pourcentage.</p>
+      <p>Évidemment, n’oublie pas que le facteur chance existe !</p>
+    </div>
+  </div>
+</header>
+
+<div class="bande"><main class="large">
+  <div class="duo">
+    <section id="ressources">
+      <h2>1. Mes ressources</h2>
+      <div class="champ"><label for="annuliths" class="avec-logo"><svg class="ico" aria-hidden="true"><use href="#i-annulith"/></svg><span>Mes annuliths</span></label><input id="annuliths" type="number" min="0" max="999999" inputmode="numeric" placeholder="0"></div>
+      <div class="champ"><label for="cristaux" class="avec-logo"><svg class="ico" aria-hidden="true"><use href="#i-cristal"/></svg><span>Mes cristaux de la faille <small>1 cristal s’échange contre 1 annulith</small></span></label><input id="cristaux" type="number" min="0" max="999999" inputmode="numeric" placeholder="0"></div>
+      <div class="champ"><label for="des" class="avec-logo"><svg class="ico" aria-hidden="true"><use href="#i-de"/></svg><span>Mes dés solides</span></label><input id="des" type="number" min="0" max="9999" inputmode="numeric" placeholder="0"></div>
+      <div class="champ"><label for="speciaux">Mes dés spéciaux de la bannière <small>Ceux offerts pour un seul plateau, si tu en as</small></label><input id="speciaux" type="number" min="0" max="9999" inputmode="numeric" placeholder="0"></div>
+      <div class="champ"><label for="pity">Ma pity <small>Lancers limités déjà faits depuis ton dernier rang S (0 à 89)</small></label><input id="pity" type="number" min="0" max="89" inputmode="numeric" placeholder="0"></div>
+      <fieldset><legend>Combien d’exemplaires du personnage ?</legend><div class="copies" id="copies"></div></fieldset>
+      <button class="lien" id="vider" type="button">Tout remettre à zéro</button>
+    </section>
+
+    <section id="resultats">
+      <h2>2. Mes résultats</h2>
+      <div aria-live="polite">
+        <div class="tete">
+          <div><div class="gros" id="chance"></div><p id="chance-texte"></p></div>
+          <p class="lancers" id="lancers"></p>
+        </div>
+        <p id="garantie" style="margin-top:14px"></p>
+      </div>
+      <h3>Où tu en es sur le plateau</h3>
+      <div class="plateau" id="plateau" role="img"></div>
+      <div class="cles">
+        <span style="--c:var(--case-faite)">Déjà faits</span><span style="--c:var(--bleu)">Tes lancers</span><span style="--c:var(--rose)">Chances augmentées dès le 71e</span><span style="--c:var(--peche)">Garanti au 90e</span>
+      </div>
+      <h3>Tes chances par nombre d’exemplaires</h3>
+      <div class="barres" id="barres"></div>
+      <h3 id="titre-graphe"></h3>
+      <div class="graphe"><svg id="graphe" role="img" aria-labelledby="titre-graphe"></svg><div class="bulle" id="bulle" hidden></div></div>
+      <details><summary>Voir les chiffres en tableau</summary><table><thead><tr><th>Lancers</th><th>Chances</th></tr></thead><tbody id="chiffres"></tbody></table></details>
+    </section>
+  </div>
+
+  <section id="boutique">
+    <h2>3. La boutique : je choisis mes packs</h2>
+    <p class="doux">Ajoute des packs pour voir leur prix et ce qu’ils changent à tes chances.</p>
+    <h3>Cristaux de la faille</h3>
+    <label class="coche"><input type="checkbox" id="x2tous"> J’ai encore le x2 du premier achat sur tous les packs</label>
+    <div class="rayon" id="rayon-cristaux"></div>
+    <h3>Autres packs utiles pour les lancers</h3>
+    <div class="rayon" id="rayon-autres"></div>
+    <div class="panier" aria-live="polite">
+      <div><span>Mon panier, prix officiel</span><div class="prix" id="p-total"></div></div>
+      <div><span>J’ajoute</span><div class="prix" id="p-ajout"></div></div>
+      <div><span>Lancers au total</span><div class="prix" id="p-lancers"></div></div>
+      <div><span id="p-chance-titre"></span><div class="prix" id="p-chance"></div></div>
+      <button class="lien" id="p-vider" type="button">Vider le panier</button>
+    </div>
+
+    <h3>Prix officiel contre prix Lootbar</h3>
+    <label class="coche" id="ligne-coupon"><input type="checkbox" id="coupon"> <span id="texte-coupon"></span></label>
+    <table>
+      <thead><tr><th>Pack</th><th>Officiel</th><th>Lootbar</th><th>Économie</th></tr></thead>
+      <tbody id="comparatif"></tbody>
+    </table>
+    <div class="offre">
+      <div><h3 id="offre-titre"></h3><p id="offre-texte"></p></div>
+      <a class="btn" id="offre-lien" target="_blank" rel="noopener sponsored"><img src="data:image/webp;base64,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" width="44" height="44" alt="Renzlo Shop"><span>Payer moins cher</span></a>
+      <small id="offre-note"></small>
+    </div>
+  </section>
+
+  <section id="mini">
+    <h2>4. La façon la moins chère</h2>
+    <p class="doux" id="mini-intro"></p>
+    <div class="options">
+      <label class="coche"><input type="checkbox" id="o-permis"> Compter le permis d’extraction (gains étalés sur 30 jours)</label>
+      <label class="coche"><input type="checkbox" id="o-uniques"> Je n’ai pas encore pris les petits packs à achat unique</label>
+      <label class="coche"><input type="checkbox" id="o-elite"> Compter les Fournitures de chasseur d’élite</label>
+    </div>
+    <div class="buts" id="buts"></div>
+  </section>
+</main></div>
+
+<footer class="bande"><div class="large">
+  <h2>D’où viennent ces chiffres</h2>
+  <p id="note-taux"></p>
+  <p>La garantie au 90e lancer, le plateau amélioré après 70 lancers et le compteur partagé entre les plateaux limités viennent des annonces officielles du jeu. Les pourcentages ont été relevés par des joueurs. Les dés bonus gagnés en route et ta position sur le plateau ne sont pas comptés : le résultat est une très bonne estimation.</p>
+  <p id="note-prix"></p>
+  <p>Site créé par Renzlo, sans lien avec Hotta Studio ni Perfect World. Le prix affiché au moment du paiement fait foi.</p>
+</div></footer>
+
+<nav aria-label="Aller à"><a href="#ressources">Ressources</a><a href="#resultats">Résultats</a><a href="#boutique">Boutique</a><a href="#mini">Prix mini</a></nav>
+
+
+<script id="calcul">
+/* Calculs du site, sans aucun affichage. */
+(function (racine) {
+  "use strict";
+
+  // Chance d'avoir le rang S au prochain lancer, après "pity" lancers sans rang S.
+  function taux(pity, t) {
+    if (pity >= t.garantie - 1) return 1;
+    return pity >= t.seuil ? t.modifie : t.base;
+  }
+
+  // Suite exacte des probabilités d'avoir au moins 1..copies exemplaires,
+  // pour 0, 1, 2... n lancers. Résultat : tableau [lancers][copies - 1].
+  function suite(n, pity, copies, t) {
+    const G = t.garantie;
+    let etat = Array.from({ length: copies }, () => new Float64Array(G));
+    const atteint = new Float64Array(copies);
+    etat[0][pity] = 1;
+    const lignes = [Array.from(atteint)];
+    for (let i = 0; i < n; i++) {
+      const suivant = Array.from({ length: copies }, () => new Float64Array(G));
+      for (let k = 0; k < copies; k++) {
+        for (let p = 0; p < G; p++) {
+          const m = etat[k][p];
+          if (!m) continue;
+          const r = taux(p, t);
+          atteint[k] += m * r;
+          if (k + 1 < copies) suivant[k + 1][0] += m * r;
+          if (r < 1) suivant[k][p + 1] += m * (1 - r);
+        }
+      }
+      etat = suivant;
+      lignes.push(Array.from(atteint, v => Math.min(1, v)));
+    }
+    return lignes;
+  }
+
+  // Nombre de lancers pour atteindre une probabilité donnée.
+  function lancersPour(courbe, copie, cible) {
+    for (let n = 0; n < courbe.length; n++) if (courbe[n][copie - 1] >= cible - 1e-9) return n;
+    return courbe.length - 1;
+  }
+
+  // Ce que rapporte un achat de "n" packs de cristaux (x2 : premier achat encore disponible).
+  function cristauxRecus(pack, n, x2) {
+    if (n <= 0) return 0;
+    return x2 ? 2 * pack.base + (n - 1) * (pack.base + pack.bonus) : n * (pack.base + pack.bonus);
+  }
+
+  // Combinaison de packs la moins chère pour obtenir au moins "besoin" annuliths.
+  // illimites / uniques : [{ id, valeur, prix }], prix en centimes.
+  function prixMini(besoin, illimites, uniques) {
+    const PAS = 10, N = Math.ceil(besoin / PAS);
+    if (N <= 0) return { total: 0, achats: {} };
+    const pas = o => Math.floor(o.valeur / PAS);
+    let cout = new Float64Array(N + 1).fill(Infinity);
+    const choix = new Int16Array(N + 1).fill(-1);
+    cout[0] = 0;
+    for (let x = 1; x <= N; x++) {
+      illimites.forEach((o, i) => {
+        const c = cout[Math.max(0, x - pas(o))] + o.prix;
+        if (c < cout[x]) { cout[x] = c; choix[x] = i; }
+      });
+    }
+    const etapes = uniques.map(o => {
+      const nouveau = cout.slice(), pris = new Uint8Array(N + 1);
+      for (let x = 1; x <= N; x++) {
+        const c = cout[Math.max(0, x - pas(o))] + o.prix;
+        if (c <= cout[x]) { nouveau[x] = c; pris[x] = 1; }
+      }
+      cout = nouveau;
+      return pris;
+    });
+    const achats = {};
+    const total = cout[N];
+    let x = N;
+    for (let e = etapes.length - 1; e >= 0; e--) {
+      if (x > 0 && etapes[e][x]) {
+        achats[uniques[e].id] = 1;
+        x = Math.max(0, x - pas(uniques[e]));
+      }
+    }
+    while (x > 0) {
+      const o = illimites[choix[x]];
+      achats[o.id] = (achats[o.id] || 0) + 1;
+      x = Math.max(0, x - pas(o));
+    }
+    return { total, achats };
+  }
+
+  const api = { taux, suite, lancersPour, cristauxRecus, prixMini };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else racine.NTE_CALCUL = api;
+})(typeof window !== "undefined" ? window : globalThis);
+</script>
+<script>
+{
+const C = window.NTE_CONFIG, K = window.NTE_CALCUL, T = C.taux, MAX = 7;
+const $ = id => document.getElementById(id);
+const nf = new Intl.NumberFormat('fr-FR');
+const nombre = n => nf.format(n);
+const euro = n => n.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
+const pct = p => p >= 1 ? '100 %' : p <= 0 ? '0 %' : p < 0.001 ? '< 0,1 %' :
+  Math.min(99.9, p * 100).toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' %';
+const pl = (n, mot) => nombre(n) + ' ' + mot + (n > 1 ? 's' : '');
+const cts = x => Math.round(x * 100);
+const echap = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+
+const cristaux = C.cristaux.filter(c => c.actif !== false).map(c => ({ ...c, nom: nombre(c.base) + ' cristaux' }));
+const autres = C.autres.filter(a => a.actif !== false);
+const tous = [...cristaux, ...autres];
+
+// État, gardé sur l'appareil du visiteur
+const CLE = 'calculateur-nte';
+const vide = () => ({ annuliths: 0, cristaux: 0, des: 0, speciaux: 0, pity: 0, copies: 1, x2: {}, panier: {}, coupon: false, permis: false, uniques: false, elite: false });
+let E = vide();
+try { E = { ...E, ...JSON.parse(localStorage.getItem(CLE) || '{}') }; } catch (e) {}
+const garder = () => { try { localStorage.setItem(CLE, JSON.stringify(E)); } catch (e) {} };
+
+// Construction des listes
+$('copies').innerHTML = Array.from({ length: MAX }, (_, i) =>
+  `<label><input type="radio" name="copies" value="${i + 1}" aria-label="${i + 1} exemplaire${i ? 's' : ''}">${i + 1}</label>`).join('');
+const stepper = p => `<div class="pas"><button type="button" data-moins="${p.id}" aria-label="Retirer ${echap(p.nom)}">−</button><output id="q-${p.id}">0</output><button type="button" data-plus="${p.id}" aria-label="Ajouter ${echap(p.nom)}">+</button></div>`;
+$('rayon-cristaux').innerHTML = cristaux.map(p => `<div class="pack" id="k-${p.id}">
+  <div><div class="nom">${p.nom}</div><div class="doux">${p.bonus ? '+ ' + nombre(p.bonus) + ' offerts à chaque achat' : 'Sans bonus après le premier achat'}</div></div>
+  <div class="prix">${euro(p.officiel)}</div>
+  <label class="coche"><input type="checkbox" data-x2="${p.id}"> x2 premier achat (+${nombre(p.base)})</label>${stepper(p)}</div>`).join('');
+$('rayon-autres').innerHTML = autres.map(p => `<div class="pack" id="k-${p.id}">
+  <div><div class="nom">${echap(p.nom)}</div><div class="doux">${echap(p.detail)}</div></div>
+  <div class="prix">${euro(p.officiel)}</div>
+  <div class="petit">${[p.annuliths ? '+' + nombre(p.annuliths) + ' annuliths' : '', p.des ? '+' + pl(p.des, 'dé') + ' solide' + (p.des > 1 ? 's' : '') : ''].filter(Boolean).join(', ')}</div>${stepper(p)}</div>`).join('');
+
+const maxi = p => cristaux.includes(p) ? 20 : 1;
+const prixLootbar = p => p.lootbar == null ? null : cts(p.lootbar * (E.coupon ? 1 - C.boutique.couponNouveau : 1)) / 100;
+
+let courbe = [], memo = '';
+function calculer() {
+  const cle = E.pity + '|' + E.copies;
+  if (cle !== memo) { courbe = K.suite(T.garantie * MAX - E.pity, E.pity, MAX, T); memo = cle; }
+}
+const maximum = k => T.garantie * k - E.pity; // lancers pour une garantie totale
+const chances = (n, k) => n >= maximum(k) ? 1 : Math.min(0.9999, courbe[n][k - 1]);
+
+function afficher() {
+  calculer();
+  const k = E.copies, ann = E.annuliths + E.cristaux, des = E.des + E.speciaux;
+  const parAnn = Math.floor(ann / T.prixLancer), n = parAnn + des;
+  const exemplaires = k > 1 ? k + ' exemplaires du personnage' : 'le personnage';
+
+  // Résultats
+  $('chance').textContent = pct(chances(n, k));
+  $('chance-texte').textContent = 'de chances d’obtenir ' + exemplaires;
+  $('lancers').innerHTML = `Tu peux faire <b>${nombre(n)}</b> lancer${n > 1 ? 's' : ''}<br><span class="doux petit">${nombre(parAnn)} en annuliths, ${nombre(des)} en dés</span>`;
+  const max = maximum(k), manque = Math.max(0, max - n);
+  const besoin = Math.max(0, (max - des) * T.prixLancer - ann);
+  $('garantie').textContent = manque
+    ? `Garanti à 100 % en ${pl(max, 'lancer')} : il te manque ${pl(manque, 'lancer')}, soit ${pl(besoin, 'annulith')}.`
+    : `C’est garanti : il te faut ${pl(max, 'lancer')} au maximum, tu en as assez.`;
+
+  // Plateau
+  const fin = Math.min(T.garantie, E.pity + n);
+  let cases = '';
+  for (let i = 1; i <= T.garantie; i++) {
+    const c = [i <= E.pity ? 'fait' : i <= fin ? 'moi' : '', i === T.garantie ? 'fin' : i > T.seuil ? 'haut' : ''].join(' ');
+    cases += `<i class="${c}">${i % 10 ? '' : i}</i>`;
+  }
+  $('plateau').innerHTML = cases;
+  $('plateau').setAttribute('aria-label', `Plateau de ${T.garantie} lancers : ${E.pity} déjà faits, tes lancers t’amènent à la case ${fin}.`);
+
+  // Barres par exemplaire
+  $('barres').innerHTML = Array.from({ length: MAX }, (_, i) => {
+    const p = chances(n, i + 1);
+    return `<div class="${i + 1 === k ? 'vise' : ''}"><span>${pl(i + 1, 'exemplaire')}</span><u style="--l:${(p * 100).toFixed(2)}%"></u><b>${pct(p)}</b></div>`;
+  }).join('');
+
+  $('titre-graphe').textContent = `Tes chances d’avoir ${k > 1 ? k + ' exemplaires' : 'le personnage'} selon le nombre de lancers`;
+  const pasT = k > 3 ? 30 : 10;
+  let lignes = '';
+  for (let i = pasT; i < max; i += pasT) lignes += `<tr><td>${i}</td><td>${pct(chances(i, k))}</td></tr>`;
+  $('chiffres').innerHTML = lignes + `<tr><td>${max}</td><td>100 %</td></tr>`;
+  tracer(n, k, max);
+
+  // Boutique
+  let total = 0, tLoot = 0, lootOk = true, plusAnn = 0, plusDes = 0, articles = 0;
+  for (const p of tous) {
+    const q = E.panier[p.id] || 0, c = cristaux.includes(p);
+    $('q-' + p.id).textContent = q;
+    $('k-' + p.id).classList.toggle('pris', q > 0);
+    document.querySelector(`[data-moins="${p.id}"]`).disabled = !q;
+    document.querySelector(`[data-plus="${p.id}"]`).disabled = q >= maxi(p);
+    if (!q) continue;
+    articles += q; total += q * cts(p.officiel);
+    const l = prixLootbar(p);
+    if (l == null) lootOk = false; else tLoot += q * cts(l);
+    plusAnn += c ? K.cristauxRecus(p, q, !!E.x2[p.id]) : q * p.annuliths;
+    plusDes += c ? 0 : q * p.des;
+  }
+  document.querySelectorAll('[data-x2]').forEach(x => x.checked = !!E.x2[x.dataset.x2]);
+  $('x2tous').checked = cristaux.every(c => E.x2[c.id]);
+  const n2 = Math.floor((ann + plusAnn) / T.prixLancer) + des + plusDes;
+  $('p-total').textContent = euro(total / 100);
+  $('p-ajout').textContent = '+' + pl(n2 - n, 'lancer');
+  $('p-lancers').textContent = nombre(n2);
+  $('p-chance-titre').textContent = k > 1 ? `Chances d’en avoir ${k}` : 'Chances de l’avoir';
+  $('p-chance').textContent = pct(chances(n2, k));
+
+  // Comparatif
+  const rangee = (nom, off, loot, fort) => {
+    const g = loot == null ? null : off - loot;
+    return `<tr><td class="${fort ? 'fort' : ''}">${nom}</td><td>${loot == null ? euro(off) : `<s>${euro(off)}</s>`}</td><td class="fort">${loot == null ? 'Bientôt' : euro(loot)}</td><td>${g > 0 ? `<span class="gain">−${euro(g)}</span>` : ''}</td></tr>`;
+  };
+  $('comparatif').innerHTML = tous.map(p => rangee(echap(p.nom), p.officiel, prixLootbar(p))).join('')
+    + (articles ? rangee('Mon panier', total / 100, lootOk ? tLoot / 100 : null, true) : '');
+  const gain = (total - tLoot) / 100;
+  const meilleur = Math.max(...tous.filter(p => p.lootbar != null).map(p => 1 - prixLootbar(p) / p.officiel));
+  $('offre-titre').textContent = articles && lootOk && gain > 0 ? `Économise ${euro(gain)} sur ton panier` : `Jusqu’à ${Math.round(meilleur * 100)} % moins cher sur Lootbar`;
+  $('offre-texte').textContent = articles && lootOk
+    ? `Les mêmes packs te coûtent ${euro(tLoot / 100)} au lieu de ${euro(total / 100)}.`
+    : 'Les mêmes packs du jeu, à prix réduit, en passant par ma boutique.';
+
+  prixLesMoinsChers(k, ann, des);
+}
+
+function prixLesMoinsChers(k, ann, des) {
+  // Le meilleur panier n'est pas toujours le même au prix officiel et au prix Lootbar : on calcule les deux.
+  const meilleur = (besoin, prix) => {
+    const vendus = tous.filter(p => prix(p) != null);
+    const crist = vendus.filter(p => cristaux.includes(p));
+    if (!crist.length) return null;
+    const r = K.prixMini(besoin,
+      crist.map(c => ({ id: c.id, valeur: c.base + c.bonus, prix: cts(prix(c)) })),
+      [...crist.filter(c => E.x2[c.id]).map(c => ({ id: 'x2-' + c.id, valeur: 2 * c.base, prix: cts(prix(c)) })),
+       ...vendus.filter(p => p.option && E[p.option]).map(p => ({ id: p.id, valeur: p.annuliths + p.des * T.prixLancer, prix: cts(prix(p)) }))]);
+    const liste = vendus.map(p => {
+      const q = (r.achats[p.id] || 0) + (r.achats['x2-' + p.id] || 0);
+      const x2 = cristaux.includes(p) && E.x2[p.id];
+      return q ? `<li>${q} × ${echap(p.nom)}${x2 ? (q > 1 ? ', dont 1 en x2' : ' en x2') : ''}</li>` : '';
+    }).join('');
+    return { liste, total: r.total / 100 };
+  };
+  $('mini-intro').textContent = `Quoi acheter pour obtenir ${k > 1 ? k + ' exemplaires' : 'le personnage'}, en comptant tes ressources et les x2 cochés dans la boutique.`;
+  $('buts').innerHTML = [0.5, 0.75, 0.9, 1].map(cible => {
+    const n = cible === 1 ? maximum(k) : K.lancersPour(courbe, k, cible);
+    const besoin = Math.max(0, (n - des) * T.prixLancer - ann);
+    const tete = `<h3>${cible === 1 ? '100 % garanti' : cible * 100 + ' % de chances'}</h3><p class="doux petit">${pl(n, 'lancer')} au total</p>`;
+    if (!besoin) return `<div class="but">${tete}<p>Rien à acheter, tu as déjà assez.</p></div>`;
+    const bloc = (nom, m, cl) => m ? `<div class="voie ${cl}"><span class="petit">${nom}</span><div class="prix">${euro(m.total)}</div><ul>${m.liste}</ul></div>` : '';
+    return `<div class="but">${tete}${bloc('Prix officiel', meilleur(besoin, p => p.officiel), '')}${bloc('Sur Lootbar', meilleur(besoin, prixLootbar), 'loot')}</div>`;
+  }).join('');
+}
+
+// Courbe
+let vue = null;
+function tracer(n, k, max) {
+  const svg = $('graphe'), W = svg.clientWidth, H = 240;
+  if (!W) return;
+  const g = 46, d = 14, h = 14, b = 30, x = v => g + (W - g - d) * v / max, y = p => h + (H - h - b) * (1 - p);
+  let trace = '';
+  for (let i = 0; i <= max; i++) trace += (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(chances(i, k)).toFixed(1);
+  const pasX = [5, 10, 20, 30, 50, 100, 200].find(s => max / s <= (W < 460 ? 5 : 9)) || 200;
+  let axes = [0, .25, .5, .75, 1].map(p => `<line x1="${g}" x2="${W - d}" y1="${y(p)}" y2="${y(p)}" stroke="var(--trait)"/><text x="${g - 8}" y="${y(p) + 4}" text-anchor="end">${p * 100} %</text>`).join('');
+  for (let i = 0; i <= max; i += pasX) axes += `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${i}</text>`;
+  const m = Math.min(n, max);
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = axes + `<path d="${trace}L${x(max)} ${y(0)}L${x(0)} ${y(0)}Z" fill="var(--bleu)" opacity=".12"/>
+    <path d="${trace}" fill="none" stroke="var(--bleu)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    <line id="visee" y1="${h}" y2="${H - b}" stroke="var(--doux)" visibility="hidden"/>
+    <circle cx="${x(m)}" cy="${y(chances(m, k))}" r="7" fill="var(--peche)" stroke="var(--panneau)" stroke-width="2"/>
+    <text x="${x(m) + (m > max / 2 ? -14 : 14)}" y="${y(chances(m, k)) + (chances(m, k) > .85 ? 20 : -8)}" text-anchor="${m > max / 2 ? 'end' : 'start'}" style="fill:var(--texte);font-weight:600">Toi : ${pct(chances(m, k))}</text>`;
+  vue = { x, y, max, k, g, d, W };
+}
+$('graphe').addEventListener('pointermove', ev => {
+  if (!vue) return;
+  const r = $('graphe').getBoundingClientRect();
+  const i = Math.max(0, Math.min(vue.max, Math.round((ev.clientX - r.left - vue.g) / (vue.W - vue.g - vue.d) * vue.max)));
+  const p = chances(i, vue.k), l = $('visee'), bulle = $('bulle');
+  l.setAttribute('x1', vue.x(i)); l.setAttribute('x2', vue.x(i)); l.setAttribute('visibility', 'visible');
+  bulle.hidden = false;
+  bulle.innerHTML = `<b>${pct(p)}</b> en ${pl(i, 'lancer')}`;
+  const demi = bulle.offsetWidth / 2;
+  bulle.style.left = Math.max(demi, Math.min(vue.W - demi, vue.x(i))) + 'px';
+  bulle.style.top = Math.max(34, vue.y(p) - 12) + 'px';
+});
+$('graphe').addEventListener('pointerleave', () => { $('bulle').hidden = true; $('visee')?.setAttribute('visibility', 'hidden'); });
+
+// Saisie
+const CHAMPS = { annuliths: 999999, cristaux: 999999, des: 9999, speciaux: 9999, pity: T.garantie - 1 };
+const remplir = () => {
+  for (const c in CHAMPS) $(c).value = E[c] || '';
+  document.querySelector(`[name=copies][value="${E.copies}"]`).checked = true;
+  $('coupon').checked = E.coupon;
+  for (const o of ['permis', 'uniques', 'elite']) $('o-' + o).checked = E[o];
+};
+const maj = () => { garder(); afficher(); };
+for (const c in CHAMPS) {
+  $(c).addEventListener('input', () => { E[c] = Math.max(0, Math.min(CHAMPS[c], Math.floor(+$(c).value) || 0)); maj(); });
+  $(c).addEventListener('blur', () => { $(c).value = E[c] || ''; });
+}
+$('copies').addEventListener('change', e => { E.copies = +e.target.value; maj(); });
+$('coupon').addEventListener('change', e => { E.coupon = e.target.checked; maj(); });
+for (const o of ['permis', 'uniques', 'elite']) $('o-' + o).addEventListener('change', e => { E[o] = e.target.checked; maj(); });
+$('x2tous').addEventListener('change', e => { E.x2 = {}; if (e.target.checked) cristaux.forEach(c => E.x2[c.id] = true); maj(); });
+$('boutique').addEventListener('change', e => { const id = e.target.dataset.x2; if (id) { E.x2[id] = e.target.checked; maj(); } });
+$('boutique').addEventListener('click', e => {
+  const plus = e.target.dataset.plus, moins = e.target.dataset.moins, id = plus || moins;
+  if (!id) return;
+  const p = tous.find(t => t.id === id);
+  E.panier[id] = Math.max(0, Math.min(maxi(p), (E.panier[id] || 0) + (plus ? 1 : -1)));
+  if (plus && p.groupe) autres.forEach(a => { if (a !== p && a.groupe === p.groupe) E.panier[a.id] = 0; });
+  maj();
+});
+$('p-vider').addEventListener('click', () => { E.panier = {}; maj(); });
+$('vider').addEventListener('click', () => { Object.assign(E, { annuliths: 0, cristaux: 0, des: 0, speciaux: 0, pity: 0, copies: 1 }); remplir(); maj(); });
+
+// Textes liés à la configuration
+$('offre-lien').href = C.boutique.lien;
+$('offre-note').textContent = `Lien partenaire vers ${C.boutique.nom} sur Lootbar, un site de recharge indépendant du jeu.`;
+$('ligne-coupon').hidden = !C.boutique.couponNouveau;
+$('ligne-coupon').style.display = C.boutique.couponNouveau ? '' : 'none';
+$('texte-coupon').textContent = `Je suis nouveau sur Lootbar : compter le coupon d’inscription de ${Math.round(C.boutique.couponNouveau * 100)} %`;
+const fr = v => (v * 100).toLocaleString('fr-FR') + ' %';
+$('note-taux').textContent = `Bannières limitées : un lancer coûte ${T.prixLancer} annuliths ou un dé solide. ${fr(T.base)} de chances de rang S par lancer, ${fr(T.modifie)} après ${T.seuil} lancers sans rang S, et garanti au ${T.garantie}e. Le rang S obtenu est toujours le personnage de la bannière.`;
+$('note-prix').textContent = `Prix officiels relevés le ${C.dates.officiel} sur l’App Store et le PlayStation Store français, prix Lootbar relevés le ${C.dates.lootbar}. Ils peuvent changer.`;
+
+remplir();
+afficher();
+new ResizeObserver(() => afficher()).observe($('graphe').parentElement);
+}
+</script>
+</body>
+</html>
